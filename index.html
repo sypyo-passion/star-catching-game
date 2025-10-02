@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>별똥별 잡기 · Make a Wish!</title>
+<style>
+  :root{
+    --sky1:#0b1022;
+    --sky2:#141b3a;
+    --sky3:#1b2552;
+    --ui:#ffe7a3;
+    --accent:#ffd058;
+    --white:#fff9db;
+    --pink:#ff9ec7;
+    --mint:#bfffea;
+  }
+  *{box-sizing:border-box; user-select:none}
+  html,body{height:100%; margin:0}
+  body{
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    background:
+      radial-gradient(1200px 700px at 20% -10%, #23306b22 0 60%, transparent 60% 100%),
+      radial-gradient(900px 600px at 80% -15%, #3b5ad022 0 60%, transparent 60% 100%),
+      linear-gradient(180deg, var(--sky1), var(--sky2) 40%, var(--sky3));
+    display:flex; align-items:center; justify-content:center;
+    color:var(--white);
+  }
+
+  /* Game frame */
+  .game {
+    position:relative;
+    width:min(680px, 92vw);
+    height:min(860px, 88vh);
+    max-height:1000px;
+    border:4px solid #2b3566;
+    border-radius:18px;
+    background:
+      linear-gradient(180deg, #0a0f21 0 20%, #0e1530 60%, #0f1839 100%);
+    box-shadow:0 10px 30px #0008, inset 0 0 0 3px #0006;
+    overflow:hidden;
+    image-rendering: pixelated;
+  }
+
+  /* Tiny dotted stars in the sky (background) */
+  .game::before, .game::after{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 10% 15%, #ffffff88 98%, transparent),
+      radial-gradient(1px 1px at 40% 30%, #ffffff66 98%, transparent),
+      radial-gradient(1px 1px at 70% 25%, #ffffff55 98%, transparent),
+      radial-gradient(1px 1px at 20% 70%, #ffffff77 98%, transparent),
+      radial-gradient(1px 1px at 80% 65%, #ffffff66 98%, transparent),
+      radial-gradient(1px 1px at 55% 85%, #ffffff55 98%, transparent);
+    pointer-events:none;
+  }
+  .game::after{ transform:translateY(-10px); opacity:.7; }
+
+  /* HUD */
+  .hud{
+    position:absolute; inset:14px 14px auto 14px; display:flex; gap:10px; align-items:center; justify-content:space-between;
+    z-index:5; padding:10px 12px; border:3px solid #0b1233; border-radius:12px;
+    background:#0a1030cc; backdrop-filter: blur(2px);
+    text-shadow:1px 1px #000, -1px 0 #000;
+  }
+  .hud .pill{
+    display:inline-flex; align-items:center; gap:8px; padding:6px 10px;
+    border:3px solid #172254; border-radius:10px; background:#0b1244;
+    box-shadow:inset 0 -3px 0 #0004;
+    font-weight:700; letter-spacing:.3px;
+  }
+  .hud .score .dot, .hud .time .dot{
+    width:8px; height:8px; background:var(--accent); box-shadow:0 0 0 2px #0008, 0 0 8px 0 var(--accent);
+    border-radius:2px;
+  }
+  .hud .time .dot{ background:#9fe1ff; box-shadow:0 0 0 2px #0008, 0 0 8px 0 #9fe1ff; }
+
+  /* Start / Restart panel */
+  .panel{
+    position:absolute; inset:0; display:grid; place-items:center; gap:12px;
+    background:linear-gradient(180deg, #0b0f2666, #0b0f2688);
+    z-index:6;
+  }
+  .panel .card{
+    text-align:center; padding:18px 20px; border:4px solid #1a2455; border-radius:16px; background:#0b124b;
+    box-shadow:0 8px 0 #03061a, 0 16px 30px #0008;
+    max-width:min(88%, 520px);
+  }
+  .title{
+    font-size:20px; font-weight:900; color:var(--ui); margin:2px 0 8px;
+    text-shadow:0 2px #000, 2px 0 #000, -2px 0 #000, 0 -2px #000, 0 0 10px #ffc04d55;
+    letter-spacing:.5px;
+  }
+  .subtitle{opacity:.9; font-size:13px; line-height:1.5}
+  .big{
+    font-size:40px; color:var(--accent); margin:0 0 10px;
+    text-shadow:0 2px #000, 2px 0 #000, -2px 0 #000, 0 -2px #000, 0 0 12px #ffcf69aa;
+  }
+  .btn{
+    display:inline-block; margin-top:12px; padding:10px 18px; font-weight:900; font-size:14px;
+    color:#1b1326; background:linear-gradient(#ffe9a8, #ffc963);
+    border:0; border-radius:12px; cursor:pointer;
+    box-shadow:0 4px 0 #7a5210, 0 8px 16px #0007;
+  }
+  .btn:active{ transform:translateY(2px); box-shadow:0 2px 0 #7a5210, 0 6px 12px #0007; }
+
+  /* Falling star (click target) */
+  .star{
+    position:absolute; top:-14px; width:10px; height:10px; background:var(--white);
+    border:2px solid #000; border-radius:2px;
+    box-shadow:
+      0 0 8px 0 var(--white),
+      8px 0 0 0 #ffd17a,  -8px 0 0 0 #ffd17a,
+      0 8px 0 0 #ffd17a,   0 -8px 0 0 #ffd17a;
+    animation: fall linear forwards;
+    cursor:pointer;
+  }
+  @keyframes fall{
+    from{ transform: translateY(-20px) }
+    to{ transform: translateY(calc(100vh + 40px)) }
+  }
+
+  /* Click burst when captured */
+  .star.burst{
+    animation: pop .35s steps(3,end) forwards;
+    box-shadow:0 0 14px 2px #fff;
+  }
+  @keyframes pop{
+    0%{ transform:scale(1); opacity:1 }
+    100%{ transform:scale(1.6); opacity:0 }
+  }
+
+  /* "Make a wish!" floating text */
+  .wish{
+    position:absolute; left:0; top:0; transform:translate(-50%,-50%);
+    font-weight:900; font-size:14px; line-height:1; white-space:nowrap;
+    color:var(--mint);
+    text-shadow:2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 0 0 10px #7fffe6;
+    pointer-events:none; z-index:4;
+    animation: wishUp .7s ease-out forwards;
+  }
+  @keyframes wishUp{
+    0%{ opacity:0; transform:translate(-50%,-30%) scale(.9) }
+    20%{ opacity:1 }
+    100%{ opacity:0; transform:translate(-50%,-120%) scale(1.05) }
+  }
+
+  /* Ground line for visual finish */
+  .ground{
+    position:absolute; left:0; right:0; bottom:0; height:22px;
+    background:
+      repeating-linear-gradient(90deg, #0b1238, #0b1238 8px, #101a53 8px, #101a53 16px);
+    border-top:3px solid #050816;
+    box-shadow:0 -6px 0 #0b1132 inset;
+    z-index:1;
+  }
+
+  /* Hints */
+  .hint{
+    position:absolute; left:50%; bottom:34px; transform:translateX(-50%);
+    font-size:12px; opacity:.75; text-align:center; z-index:2
+  }
+</style>
+</head>
+<body>
+  <div class="game" id="game">
+    <div class="hud">
+      <div class="pill score" aria-live="polite"><span class="dot"></span> 점수: <span id="score">0</span></div>
+      <div class="pill time" aria-live="polite"><span class="dot"></span> 남은 시간: <span id="time">20</span>s</div>
+    </div>
+
+    <div class="panel" id="panel">
+      <div class="card">
+        <div class="big">★</div>
+        <div class="title">별똥별 잡기</div>
+        <div class="subtitle">떨어지는 별을 클릭해서 잡으세요!<br>제한 시간은 <b>20초</b>입니다.</div>
+        <button class="btn" id="startBtn" type="button">시작하기</button>
+        <div class="subtitle" style="margin-top:10px; opacity:.8">Tip: 모바일도 가능! 화면 어디든 별을 톡톡 ✨</div>
+      </div>
+    </div>
+
+    <div class="hint">Catch the falling stars! ✨</div>
+    <div class="ground"></div>
+  </div>
+
+<script>
+(() => {
+  const game = document.getElementById('game');
+  const scoreEl = document.getElementById('score');
+  const timeEl  = document.getElementById('time');
+  const panel   = document.getElementById('panel');
+  const startBtn= document.getElementById('startBtn');
+
+  const GAME_TIME = 20; // seconds
+  let score = 0;
+  let leftTime = GAME_TIME;
+  let timers = { spawn:null, tick:null };
+  let running = false;
+
+  function rand(min, max){ return Math.random() * (max - min) + min; }
+
+  function spawnStar(){
+    const star = document.createElement('div');
+    star.className = 'star';
+    const rect = game.getBoundingClientRect();
+    const areaWidth = rect.width;
+
+    const size = Math.random() < 0.25 ? 12 : 10; // 약간 다른 크기의 별
+    star.style.width = size + 'px';
+    star.style.height = size + 'px';
+
+    // 랜덤 X 위치 & 낙하 속도
+    const x = Math.max(8, Math.min(areaWidth - (size + 8), rand(8, areaWidth - (size + 8))));
+    star.style.left = x + 'px';
+    star.style.animationDuration = (rand(1.8, 3.3)) + 's';
+
+    // 클릭 핸들러
+    const onHit = (evt) => {
+      if (star.dataset.hit) return; // 중복 방지
+      star.dataset.hit = '1';
+      score++;
+      scoreEl.textContent = score;
+      // 클릭 위치에 "Make a wish!" 생성 (터치 고려)
+      const pX = (evt.touches && evt.touches[0]?.clientX) || evt.clientX || (rect.left + x);
+      const pY = (evt.touches && evt.touches[0]?.clientY) || evt.clientY || (rect.top + 20);
+      makeWish(pX, pY);
+
+      // 별 터뜨리기
+      star.classList.add('burst');
+      // 클릭 후 포인터 막기
+      star.style.pointerEvents = 'none';
+    };
+
+    star.addEventListener('mousedown', onHit, { passive:true });
+    star.addEventListener('touchstart', onHit, { passive:true });
+
+    // 바닥까지 떨어지거나 팝 애니 끝나면 제거
+    star.addEventListener('animationend', () => {
+      star.remove();
+    });
+
+    game.appendChild(star);
+  }
+
+  function makeWish(clientX, clientY){
+    const wish = document.createElement('div');
+    wish.className = 'wish';
+    wish.textContent = 'Make a wish!';
+    // 게임 좌표계로 변환
+    const r = game.getBoundingClientRect();
+    const localX = clientX - r.left;
+    const localY = clientY - r.top;
+    wish.style.left = localX + 'px';
+    wish.style.top  = localY + 'px';
+    game.appendChild(wish);
+    wish.addEventListener('animationend', () => wish.remove());
+  }
+
+  function startGame(){
+    if (running) return;
+    running = true;
+    panel.style.display = 'none';
+    // 초기화
+    score = 0; leftTime = GAME_TIME;
+    scoreEl.textContent = '0';
+    timeEl.textContent  = String(leftTime);
+
+    // 남아있던 별 제거
+    [...document.querySelectorAll('.star')].forEach(el => el.remove());
+
+    // 타이머
+    timers.tick = setInterval(() => {
+      leftTime--;
+      timeEl.textContent = String(leftTime);
+      if (leftTime <= 0) endGame();
+    }, 1000);
+
+    // 생성 주기 (가변)
+    function scheduleSpawn(){
+      if (!running) return;
+      spawnStar();
+      const gap = rand(280, 520); // ms
+      timers.spawn = setTimeout(scheduleSpawn, gap);
+    }
+    scheduleSpawn();
+  }
+
+  function endGame(){
+    if (!running) return;
+    running = false;
+    clearInterval(timers.tick); timers.tick = null;
+    clearTimeout(timers.spawn); timers.spawn = null;
+
+    // 남은 별 클릭 불가 처리
+    document.querySelectorAll('.star').forEach(s => s.style.pointerEvents = 'none');
+
+    // 결과 패널 표시
+    panel.innerHTML = `
+      <div class="card">
+        <div class="big">★</div>
+        <div class="title">끝!</div>
+        <div class="subtitle">당신의 점수는<br><span style="font-size:18px;color:var(--accent);font-weight:900">${score}</span> 점 ✨</div>
+        <button class="btn" id="restartBtn" type="button">다시 하기</button>
+        <div class="subtitle" style="margin-top:10px; opacity:.8">Tip: 별이 많이 떨어질 때 연속으로 탭! ⭐️⭐️⭐️</div>
+      </div>
+    `;
+    panel.style.display = 'grid';
+    panel.querySelector('#restartBtn').addEventListener('click', startGame, { passive:true });
+  }
+
+  // 접근성: 스페이스/엔터로 시작
+  startBtn.addEventListener('click', startGame, { passive:true });
+  window.addEventListener('keydown', (e) => {
+    if (!running && (e.key === 'Enter' || e.key === ' ')) startGame();
+  }, { passive:true });
+
+  // 반응형에서 경계 밖 X 방지 (회전 등)
+  window.addEventListener('resize', () => {
+    document.querySelectorAll('.star').forEach(s => {
+      const rect = game.getBoundingClientRect();
+      const x = parseFloat(s.style.left || '0');
+      const max = rect.width - (parseFloat(s.style.width || '10') + 8);
+      if (x > max) s.style.left = Math.max(8, max) + 'px';
+    });
+  }, { passive:true });
+})();
+</script>
+</body>
+</html>
